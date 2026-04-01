@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🐍 贪吃蛇×三消 | Snake Match-3</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root{
+    color-scheme: light;
+
+    --paper-0: oklch(98% 0.015 80);
+    --paper-1: oklch(96% 0.018 80);
+    --paper-2: oklch(93% 0.02 80);
+    --ink-0: oklch(18% 0.02 260);
+    --ink-1: oklch(30% 0.02 260);
+    --ink-2: oklch(45% 0.02 260);
+
+    --accent: oklch(62% 0.16 30);
+    --accent-2: oklch(62% 0.14 250);
+    --good: oklch(70% 0.14 145);
+    --warn: oklch(78% 0.16 80);
+    --bad: oklch(62% 0.18 25);
+
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 22px;
+
+    --line-1: 1px;
+    --line-2: 2px;
+    --line-3: 3px;
+
+    --shadow-ink: 0 10px 28px rgba(17, 25, 35, 0.18);
+    --shadow-panel: 0 18px 45px rgba(17, 25, 35, 0.14);
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+
+    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  body {
+    background: var(--paper-0);
+    color: var(--ink-0);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background:
+      radial-gradient(ellipse at 18% 24%, rgba(0, 0, 0, 0.06) 0%, transparent 55%),
+      radial-gradient(ellipse at 82% 78%, rgba(0, 0, 0, 0.05) 0%, transparent 55%),
+      repeating-linear-gradient(0deg, rgba(17, 25, 35, 0.02), rgba(17, 25, 35, 0.02) 1px, transparent 1px, transparent 7px),
+      repeating-linear-gradient(90deg, rgba(17, 25, 35, 0.015), rgba(17, 25, 35, 0.015) 1px, transparent 1px, transparent 11px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after{
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(circle at 30% 30%, rgba(0,0,0,0.035), transparent 60%),
+      radial-gradient(circle at 70% 65%, rgba(0,0,0,0.03), transparent 60%);
+    mix-blend-mode: multiply;
+    opacity: 0.65;
+    filter: contrast(1.05);
+  }
+
+  .sr-only{
+    position:absolute !important;
+    width:1px; height:1px;
+    padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0,0,0,0);
+    white-space:nowrap; border:0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(14px, 2.2vw, 18px);
+    width: min(980px, 100%);
+  }
+
+  header{
+    width: 100%;
+    display: grid;
+    gap: var(--space-2);
+    place-items: center;
+  }
+
+  h1{
+    font-size: clamp(1.55rem, 1.05rem + 1.6vw, 2.15rem);
+    font-weight: 820;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--ink-0);
+    position: relative;
+    padding: 0 var(--space-3) var(--space-1);
+  }
+  h1::after{
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: min(520px, 92%);
+    height: 10px;
+    transform: translateX(-50%) rotate(-0.7deg);
+    background: color-mix(in oklch, var(--accent) 22%, transparent);
+    border-radius: 999px;
+    filter: blur(0.1px);
+  }
+
+  .subtitle{
+    font-size: 0.9rem;
+    color: var(--ink-2);
+    text-align: center;
+    line-height: 1.5;
+    max-width: 72ch;
+  }
+
+  .panel {
+    background: linear-gradient(180deg, var(--paper-0), var(--paper-1));
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 72%, transparent);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-panel);
+    position: relative;
+  }
+  .panel::before{
+    content: "";
+    position: absolute;
+    inset: 10px 10px auto auto;
+    width: 42px; height: 14px;
+    background: color-mix(in oklch, var(--accent-2) 18%, transparent);
+    border: var(--line-1) solid color-mix(in oklch, var(--ink-0) 55%, transparent);
+    border-radius: 999px;
+    transform: rotate(6deg);
+    opacity: 0.85;
+  }
+
+  .score-board {
+    display: flex;
+    gap: 32px;
+    padding: 12px 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+  }
+  .score-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 92px;
+  }
+  .score-label {
+    font-size: 0.7rem;
+    color: var(--ink-2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .score-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--ink-0);
+    font-variant-numeric: tabular-nums;
+  }
+  .score-value.best { color: color-mix(in oklch, var(--warn) 85%, var(--ink-0)); }
+  .score-value.level { color: color-mix(in oklch, var(--accent-2) 85%, var(--ink-0)); }
+  .score-value.speed { color: color-mix(in oklch, var(--bad) 85%, var(--ink-0)); }
+  .score-value.combo { color: color-mix(in oklch, var(--warn) 85%, var(--ink-0)); }
+
+  canvas {
+    border: var(--line-3) solid color-mix(in oklch, var(--ink-0) 78%, transparent);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-ink);
+    background: linear-gradient(180deg, var(--paper-1), var(--paper-2));
+    display: block;
+    max-width: min(480px, 92vw);
+    height: auto;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  button {
+    padding: 10px 18px;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 75%, transparent);
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: transform 200ms var(--ease-out-quart), background-color 200ms var(--ease-out-quart), box-shadow 200ms var(--ease-out-quart);
+    letter-spacing: 0.02em;
+    background: var(--paper-0);
+    color: var(--ink-0);
+    box-shadow: 0 10px 20px rgba(17,25,35,0.08);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .btn-primary {
+    background: color-mix(in oklch, var(--accent) 22%, var(--paper-0));
+    color: var(--ink-0);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 30px rgba(17,25,35,0.12); }
+  .btn-secondary {
+    background: color-mix(in oklch, var(--accent-2) 12%, var(--paper-0));
+    color: var(--ink-0);
+  }
+  .btn-secondary:hover { transform: translateY(-2px); }
+
+  /* Holding state: no hover lift while long-pressing */
+  .btn-hold.is-holding:hover{ transform: none; box-shadow: 0 10px 20px rgba(17,25,35,0.08); }
+  .btn-hold.is-holding:focus-visible{ outline: none; }
+
+  button:active{ transform: translateY(0); }
+  button:disabled{
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+  button:focus{ outline: none; }
+  button:focus-visible{
+    outline: 3px solid color-mix(in oklch, var(--accent-2) 70%, white);
+    outline-offset: 3px;
+  }
+
+  .instructions {
+    font-size: 0.82rem;
+    color: var(--ink-1);
+    text-align: center;
+    line-height: 1.7;
+    padding: 12px 16px;
+    width: 100%;
+  }
+  .instructions kbd{
+    display: inline-block;
+    padding: 0 6px;
+    border: var(--line-1) solid color-mix(in oklch, var(--ink-0) 55%, transparent);
+    border-bottom-width: var(--line-2);
+    border-radius: 8px;
+    background: var(--paper-0);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85em;
+    margin: 0 2px;
+  }
+
+  .stage{
+    width: min(520px, 100%);
+    position: relative;
+    touch-action: none;
+  }
+
+  .mobile-controls{
+    display: none;
+    width: min(520px, 100%);
+    gap: 10px;
+    align-items: stretch;
+    justify-content: space-between;
+    padding: 10px 12px;
+  }
+  .mobile-controls .cluster{
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+  }
+  /* MOBA-style joystick (bigger hit area, drag to choose) */
+  .joystick{
+    --joy: clamp(142px, 34vw, 186px);
+    --knob: clamp(58px, 14vw, 76px);
+    width: var(--joy);
+    height: var(--joy);
+    border-radius: 999px;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 55%, transparent);
+    background:
+      radial-gradient(circle at 35% 30%, rgba(255,255,255,0.55), transparent 55%),
+      radial-gradient(circle at 55% 60%, rgba(17,25,35,0.08), transparent 60%),
+      color-mix(in oklch, var(--paper-0) 82%, transparent);
+    box-shadow: 0 18px 34px rgba(17,25,35,0.10);
+    position: relative;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  .joystick::before{
+    content:"";
+    position:absolute;
+    inset: 18%;
+    border-radius: 999px;
+    border: var(--line-2) dashed color-mix(in oklch, var(--ink-0) 38%, transparent);
+    opacity: 0.7;
+  }
+  .joystick .knob{
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: 999px;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 60%, transparent);
+    background:
+      radial-gradient(circle at 30% 25%, rgba(255,255,255,0.6), transparent 55%),
+      color-mix(in oklch, var(--accent-2) 8%, var(--paper-0));
+    position:absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate3d(-50%, -50%, 0);
+    box-shadow: 0 16px 28px rgba(17,25,35,0.14);
+  }
+  .joystick .knob::after{
+    content:"";
+    position:absolute;
+    inset: 18%;
+    border-radius: 999px;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 28%, transparent);
+    opacity: 0.7;
+    transform: rotate(-6deg);
+  }
+
+  /* Face buttons (gamepad-like) */
+  .face{
+    display: grid;
+    --face: clamp(56px, 13vw, 72px);
+    grid-template-columns: var(--face) var(--face) var(--face);
+    grid-template-rows: var(--face) var(--face);
+    gap: clamp(10px, 2.6vw, 12px);
+    place-items: center;
+    justify-content: end;
+    min-width: calc(var(--face) * 3 + 24px);
+  }
+  .face button{
+    width: var(--face);
+    height: var(--face);
+    padding: 0;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-weight: 900;
+    letter-spacing: 0;
+  }
+  .face .pause{
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .face .attack{
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .face .restart{
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .face .swipe{
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .face .blank2{
+    grid-column: 3;
+    grid-row: 2;
+    width: var(--face); height: var(--face);
+    border-radius: 999px;
+    border: var(--line-2) dashed color-mix(in oklch, var(--ink-0) 40%, transparent);
+    background: color-mix(in oklch, var(--paper-0) 55%, transparent);
+    opacity: 0.55;
+  }
+  .face .blank{
+    grid-column: 1;
+    grid-row: 1;
+    width: var(--face); height: var(--face);
+    border-radius: 999px;
+    border: var(--line-2) dashed color-mix(in oklch, var(--ink-0) 40%, transparent);
+    background: color-mix(in oklch, var(--paper-0) 55%, transparent);
+    opacity: 0.65;
+  }
+  .btn-icon{
+    font-size: 1.1rem;
+    line-height: 1;
+    font-weight: 950;
+    letter-spacing: 0;
+  }
+  /* Hand-drawn-ish control-mode glyph */
+  #controlModeHold .btn-icon{
+    width: 1.4em;
+    height: 1.4em;
+    display: inline-grid;
+    place-items: center;
+    margin-right: 6px;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 60%, transparent);
+    border-radius: 10px;
+    background: color-mix(in oklch, var(--accent-2) 10%, var(--paper-0));
+    transform: rotate(-2deg);
+  }
+  body[data-gamepad="on"] #controlModeHold .btn-icon{
+    background: color-mix(in oklch, var(--accent) 14%, var(--paper-0));
+  }
+  .btn-caption{
+    display: block;
+    margin-top: 2px;
+    font-size: 0.72rem;
+    font-weight: 750;
+    opacity: 0.88;
+  }
+
+  /* Ink-stamp style for gamepad icons */
+  .face .btn-icon{
+    width: 1.55em;
+    height: 1.55em;
+    display: inline-grid;
+    place-items: center;
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--paper-0) 70%, transparent);
+    transform: rotate(-2deg);
+  }
+  .face button:active .btn-icon{ transform: rotate(-2deg) scale(0.98); }
+  .hold-hint{
+    font-size: 0.78rem;
+    color: var(--ink-2);
+    line-height: 1.35;
+  }
+  body[data-gamepad="on"] .hold-hint{ display: none; }
+
+  .btn-hold{
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-hold::after{
+    content:"";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklch, var(--accent) 20%, transparent);
+    opacity: 0;
+    transform: translate3d(-100%,0,0);
+    transition: opacity 120ms var(--ease-out-quart);
+    pointer-events: none;
+  }
+  .btn-hold.is-holding::after{
+    opacity: 0.85;
+    transform: translate3d(calc(-100% + (var(--hold-p, 0) * 100%)),0,0);
+  }
+
+  @media (pointer: coarse){
+    body[data-gamepad="on"] .controls{ display: none; }
+  }
+
+  /* Motion: ink-pop + comic shock (transform/opacity only) */
+  @keyframes ink-pop {
+    0%   { transform: translateZ(0) scale(1); opacity: 1; }
+    45%  { transform: translateZ(0) scale(1.03); opacity: 0.98; }
+    100% { transform: translateZ(0) scale(1); opacity: 1; }
+  }
+  .hud-pop {
+    animation: ink-pop 220ms var(--ease-out-quart);
+    transform-origin: 50% 50%;
+  }
+
+  @keyframes panel-shake {
+    0%   { transform: translate3d(0,0,0) rotate(0deg); }
+    18%  { transform: translate3d(-2px, 1px,0) rotate(-0.25deg); }
+    36%  { transform: translate3d(2px, -1px,0) rotate(0.18deg); }
+    54%  { transform: translate3d(-1px, -1px,0) rotate(-0.12deg); }
+    72%  { transform: translate3d(1px, 1px,0) rotate(0.08deg); }
+    100% { transform: translate3d(0,0,0) rotate(0deg); }
+  }
+  .stage.is-shocked {
+    animation: panel-shake 360ms var(--ease-in-out);
+  }
+  .stage.is-shocked::before,
+  .stage.is-shocked::after{
+    content: "";
+    position: absolute;
+    inset: -10px;
+    pointer-events: none;
+    border-radius: calc(var(--radius-md) + 10px);
+    opacity: 0;
+  }
+  .stage.is-shocked::before{
+    background:
+      repeating-linear-gradient(60deg, rgba(17,25,35,0.0), rgba(17,25,35,0.0) 10px, rgba(17,25,35,0.16) 10px, rgba(17,25,35,0.16) 12px),
+      repeating-linear-gradient(-20deg, rgba(17,25,35,0.0), rgba(17,25,35,0.0) 14px, rgba(17,25,35,0.12) 14px, rgba(17,25,35,0.12) 15px);
+    animation: shock-lines 360ms var(--ease-out-quart);
+    mix-blend-mode: multiply;
+  }
+  .stage.is-shocked::after{
+    background: radial-gradient(circle at 50% 45%, rgba(17,25,35,0.22), transparent 55%);
+    animation: shock-vignette 360ms var(--ease-out-quart);
+  }
+  @keyframes shock-lines{
+    0%   { opacity: 0; transform: translate3d(0, 2px, 0) scale(0.98); }
+    22%  { opacity: 0.75; transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -1px, 0) scale(1.01); }
+  }
+  @keyframes shock-vignette{
+    0%   { opacity: 0; transform: scale(0.98); }
+    28%  { opacity: 0.35; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.02); }
+  }
+
+  #overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: color-mix(in oklch, var(--paper-0) 96%, transparent);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    border-radius: var(--radius-md);
+    backdrop-filter: blur(3px);
+    z-index: 10;
+    padding: var(--space-5);
+    text-align: center;
+    pointer-events: auto;
+  }
+  #overlay h2 {
+    font-size: 1.65rem;
+    font-weight: 850;
+    letter-spacing: 0.04em;
+    color: var(--ink-0);
+  }
+  #overlay p { color: var(--ink-1); font-size: 0.95rem; line-height: 1.55; }
+  #overlay .final-score { font-size: 3rem; font-weight: 900; color: var(--ink-0); font-variant-numeric: tabular-nums; }
+
+  .speech{
+    position: relative;
+    width: 100%;
+    max-width: 44ch;
+    padding: 12px 14px;
+    background: var(--paper-0);
+    border: var(--line-2) solid color-mix(in oklch, var(--ink-0) 70%, transparent);
+    border-radius: 18px;
+    box-shadow: 0 16px 30px rgba(17,25,35,0.10);
+  }
+  .speech::after{
+    content:"";
+    position:absolute;
+    left: 22px;
+    bottom: -10px;
+    width: 16px; height: 16px;
+    background: var(--paper-0);
+    border-left: var(--line-2) solid color-mix(in oklch, var(--ink-0) 70%, transparent);
+    border-bottom: var(--line-2) solid color-mix(in oklch, var(--ink-0) 70%, transparent);
+    transform: rotate(45deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+    button { transition: none; }
+    .hud-pop, .stage.is-shocked { animation: none !important; }
+    .stage.is-shocked::before, .stage.is-shocked::after { animation: none !important; opacity: 0 !important; }
+  }
+
+  @media (max-width: 520px){
+    .score-board{ gap: 14px; padding: 12px 14px; }
+    .score-item{ min-width: 82px; }
+  }
+
+  /* Mobile hint (coarse pointer) */
+  @media (pointer: coarse){
+    .subtitle{
+      max-width: 60ch;
+    }
+    .controls{
+      display: flex;
+      width: min(520px, 100%);
+      justify-content: center;
+    }
+    /* Gamepad panel only appears after long-press toggle */
+    body[data-gamepad="on"] .mobile-controls{ display: flex; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🐍 贪吃蛇×三消</h1>
+    <div class="subtitle">漫画分镜式 UI + 产线级细节：键盘可玩、focus 清晰、动效可降级。</div>
+  </header>
+
+  <div class="panel score-board" role="group" aria-label="游戏状态面板">
+    <div class="score-item">
+      <span class="score-label">得分</span>
+      <span class="score-value" id="scoreDisplay">0</span>
+    </div>
+    <div class="score-item">
+      <span class="score-label">最高分</span>
+      <span class="score-value best" id="bestDisplay">0</span>
+    </div>
+    <div class="score-item">
+      <span class="score-label">等级</span>
+      <span class="score-value level" id="levelDisplay">1</span>
+    </div>
+    <div class="score-item">
+      <span class="score-label">速度</span>
+      <span class="score-value speed" id="speedDisplay">●</span>
+    </div>
+    <div class="score-item">
+      <span class="score-label">连击</span>
+      <span class="score-value combo" id="comboDisplay">x1.0</span>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="gameCanvas" width="480" height="480" role="application" aria-label="贪吃蛇游戏棋盘"></canvas>
+    <div id="overlay">
+      <h2>🐍 贪吃蛇×三消</h2>
+      <div class="speech">
+        <p>吃掉彩色宝石，蛇尾增长对应颜色。</p>
+        <p>同色相邻 ≥ 3 段会自动消除，连击加倍。</p>
+      </div>
+      <button class="btn-primary" id="overlayStartBtn" type="button">▶ 开始游戏</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-primary" id="startBtn" type="button">▶ 重新开始</button>
+    <button class="btn-secondary" id="pauseBtn" type="button">⏸ 暂停</button>
+    <button class="btn-secondary" id="attackBtn" type="button" aria-label="攻击（吐出毒液）">F 攻击</button>
+    <button class="btn-secondary btn-hold" id="controlModeHold" type="button" style="--hold-p:0">
+      <span class="btn-icon" aria-hidden="true">⌁</span>
+      控制模式
+    </button>
+  </div>
+
+  <div class="panel mobile-controls" role="group" aria-label="移动端街机按钮">
+    <div class="cluster">
+      <div class="joystick" id="joyBase" role="application" aria-label="摇杆（拖动选择方向）">
+        <div class="knob" id="joyKnob" aria-hidden="true"></div>
+      </div>
+      <div class="hold-hint">手柄布局仅在启用控制模式后显示。默认滑动控制更省空间。</div>
+    </div>
+    <div class="face" aria-label="功能键（面按钮）">
+      <div class="blank" aria-hidden="true"></div>
+      <button class="btn-secondary pause" id="padPause" type="button" aria-label="暂停或继续">
+        <span class="btn-icon" aria-hidden="true">Ⅱ</span>
+        <span class="btn-caption">暂停</span>
+      </button>
+      <button class="btn-primary btn-hold restart" id="padRestartHold" type="button" style="--hold-p:0" aria-label="长按重新开始">
+        <span class="btn-icon" aria-hidden="true">↻</span>
+        <span class="btn-caption">重开</span>
+      </button>
+      <button class="btn-secondary btn-hold swipe" id="padSwipeHold" type="button" style="--hold-p:0" aria-label="长按切换滑动或手柄方向">
+        <span class="btn-icon" aria-hidden="true">⇄</span>
+        <span class="btn-caption">滑动</span>
+      </button>
+      <div class="blank2" aria-hidden="true"></div>
+      <button class="btn-secondary attack" id="padAttack" type="button" aria-label="攻击（吐出毒液）">
+        <span class="btn-icon" aria-hidden="true">✦</span>
+        <span class="btn-caption">攻</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="panel instructions" role="note" aria-label="操作说明">
+    <div class="sr-only" aria-live="polite" id="liveRegion"></div>
+    <div>
+      <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 控制方向
+      &nbsp;|&nbsp; <kbd>Space</kbd> / <kbd>P</kbd> 暂停/继续
+      &nbsp;|&nbsp; <kbd>R</kbd> 重新开始
+    </div>
+    <div>
+      触屏：在棋盘上滑动改变方向（避免误触暂停）；启用控制模式可使用手柄按钮
+    </div>
+    <div>
+      💎 吃到宝石→蛇尾+颜色 &nbsp;|&nbsp; 同色连续≥3段自动消除 &nbsp;|&nbsp; ⭐ 特殊 +30 分
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const GRID = 20;
+const COLS = canvas.width / GRID;
+const ROWS = canvas.height / GRID;
+
+// --- 核心数据：位置与颜色完全分离 ---
+// headPath: 蛇经过的位置历史（最新在前）。headPath[0]=蛇头, headPath[i+1]=第i颗珠子的位置
+// beads:    颜色链（纯 colorId 数组）。beads[i] 的位置 = headPath[i+1]
+let headPath;
+let beads;
+
+let dir, nextDir, foods, bonusFood, bonusTimer;
+let score, bestScore, level, speed;
+let gameLoop, running, paused;
+let comboMult, lastClearAt, floatTexts;
+
+// --- Combat / chicken / drops ---
+let projectiles; // {x,y,dx,dy,life}
+let lastAttackAt;
+const ATTACK_CD_MS = 1200;
+const PROJECTILE_LIFE = 24;
+
+let chicken; // {x,y,expiresAt}
+let nextChickenAt;
+const CHICKEN_TTL_MS = 20000;
+const CHICKEN_SPAWN_MIN_MS = 7000;
+const CHICKEN_SPAWN_MAX_MS = 14000;
+
+let items; // {x,y,type,expiresAt,colorId?}
+const ITEM_TTL_MS = 22000;
+
+let slowUntilMs;
+const SLOW_DURATION_MS = 30000;
+const SLOW_DELTA_MS = 30; // ~2 levels (15ms per level)
+
+let lastLoopMs;
+
+const COLORS = {
+  snake_head: '#00ff88',
+  grid: 'rgba(255,255,255,0.03)',
+  glow_head: 'rgba(0,255,136,0.6)',
+};
+
+const GEM_COLORS = [
+  { id: 0, name: '红', fill: '#ff4757', glow: 'rgba(255,71,87,0.55)',  emoji: '🔴' },
+  { id: 1, name: '蓝', fill: '#00b4ff', glow: 'rgba(0,180,255,0.55)',  emoji: '🔵' },
+  { id: 2, name: '黄', fill: '#ffd700', glow: 'rgba(255,215,0,0.55)',  emoji: '🟡' },
+  { id: 3, name: '绿', fill: '#2ed573', glow: 'rgba(46,213,115,0.55)', emoji: '🟢' },
+  { id: 4, name: '紫', fill: '#b983ff', glow: 'rgba(185,131,255,0.55)',emoji: '🟣' },
+];
+
+const FOOD_BASE_SCORE = 10;
+const BONUS_SCORE = 30;
+const CLEAR_SCORE_PER_SEG = 12;
+const COMBO_WINDOW_MS = 1200;
+const COMBO_STEP = 0.5;
+const COMBO_MAX = 5.0;
+const CHAIN_LIMIT_PER_TICK = 3;
+const MIN_BEADS = 2;
+const FOOD_COUNT_MAX = 7;
+
+function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+function nowMs() { return performance.now(); }
+function prefersReducedMotion() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function setLive(text) {
+  const el = document.getElementById('liveRegion');
+  if (!el) return;
+  el.textContent = text;
+}
+
+let inputMode = 'swipe'; // 'arcade' | 'swipe'
+
+function setInputMode(mode) {
+  inputMode = mode;
+  const swipeBtn = document.getElementById('padSwipeHold');
+  if (swipeBtn) {
+    const caption = swipeBtn.querySelector('.btn-caption');
+    if (caption) caption.textContent = mode === 'swipe' ? '滑动✓' : '滑动';
+  }
+  setLive(mode === 'swipe' ? '已切换到滑动模式。' : '已切换到街机按钮模式。');
+}
+
+function setGamepadVisible(visible) {
+  document.body.dataset.gamepad = visible ? 'on' : 'off';
+  if (visible) {
+    setInputMode('arcade');
+  } else {
+    setInputMode('swipe');
+  }
+}
+
+function popHud() {
+  if (prefersReducedMotion()) return;
+  const hud = document.querySelector('.score-board');
+  if (!hud) return;
+  hud.classList.remove('hud-pop');
+  // Force reflow to restart animation reliably
+  void hud.offsetWidth;
+  hud.classList.add('hud-pop');
+  window.setTimeout(() => hud.classList.remove('hud-pop'), 260);
+}
+
+function shockStage() {
+  if (prefersReducedMotion()) return;
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  stage.classList.remove('is-shocked');
+  void stage.offsetWidth;
+  stage.classList.add('is-shocked');
+  window.setTimeout(() => stage.classList.remove('is-shocked'), 420);
+}
+
+function randInt(lo, hiInclusive) {
+  return lo + Math.floor(Math.random() * (hiInclusive - lo + 1));
+}
+
+function scheduleNextChicken(fromMs) {
+  const base = typeof fromMs === 'number' ? fromMs : nowMs();
+  nextChickenAt = base + randInt(CHICKEN_SPAWN_MIN_MS, CHICKEN_SPAWN_MAX_MS);
+}
+
+function tryAttack() {
+  if (!running || paused) return;
+  const t = nowMs();
+  if (t - lastAttackAt < ATTACK_CD_MS) return;
+  lastAttackAt = t;
+
+  // Spawn projectile one cell ahead (no wrap; stops at edge)
+  const sx = headPath[0].x + dir.x;
+  const sy = headPath[0].y + dir.y;
+  if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) return;
+  projectiles.push({ x: sx, y: sy, dx: dir.x, dy: dir.y, life: PROJECTILE_LIFE });
+  setLive('吐出毒液。');
+}
+
+function isCellFreeForFood(x, y) {
+  if (isOccupied(x, y)) return false;
+  if (bonusFood && bonusFood.x === x && bonusFood.y === y) return false;
+  if (foods && foods.some(f => f.x === x && f.y === y)) return false;
+  if (chicken && chicken.x === x && chicken.y === y) return false;
+  if (items && items.some(it => it.x === x && it.y === y)) return false;
+  return true;
+}
+
+function snakeLength() { return 1 + beads.length; }
+
+function isOccupied(x, y) {
+  const len = Math.min(headPath.length, beads.length + 1);
+  for (let i = 0; i < len; i++) {
+    if (headPath[i].x === x && headPath[i].y === y) return true;
+  }
+  return false;
+}
+
+function init() {
+  headPath = [
+    { x: 12, y: 12 },
+    { x: 11, y: 12 },
+    { x: 10, y: 12 },
+  ];
+  beads = [0, 1];
+  dir = { x: 1, y: 0 };
+  nextDir = { x: 1, y: 0 };
+  foods = [];
+  score = 0;
+  level = 1;
+  speed = 150;
+  bonusFood = null;
+  bonusTimer = 0;
+  comboMult = 1.0;
+  lastClearAt = -1e9;
+  floatTexts = [];
+  projectiles = [];
+  items = [];
+  chicken = null;
+  lastAttackAt = -1e9;
+  slowUntilMs = -1e9;
+  scheduleNextChicken(nowMs());
+  lastLoopMs = speed;
+  bestScore = parseInt(localStorage.getItem('snake_best') || '0');
+  ensureFoods();
+  updateUI();
+  setLive('已就绪。按开始或按 R 开始游戏。');
+}
+
+function desiredFoodCount() {
+  // 速度越快（等级越高）球越多：1,1,2,2,3,3... 上限 FOOD_COUNT_MAX
+  return clamp(1 + Math.floor((level - 1) / 2), 1, FOOD_COUNT_MAX);
+}
+
+function spawnFood() {
+  let pos;
+  do {
+    pos = {
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS),
+      colorId: Math.floor(Math.random() * GEM_COLORS.length),
+    };
+  } while (!isCellFreeForFood(pos.x, pos.y));
+  return pos;
+}
+
+function spawnChicken() {
+  let pos;
+  let tries = 0;
+  do {
+    pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+    tries++;
+    if (tries > 400) return null;
+  } while (!isCellFreeForFood(pos.x, pos.y));
+  return { ...pos, expiresAt: nowMs() + CHICKEN_TTL_MS };
+}
+
+function spawnDropAt(x, y) {
+  const roll = Math.random();
+  /** @type {'bomb'|'slow'|'split'|'gem'} */
+  let type = 'gem';
+  if (roll < 0.24) type = 'bomb';
+  else if (roll < 0.48) type = 'slow';
+  else if (roll < 0.70) type = 'split';
+  else type = 'gem';
+
+  // find a nearby free spot (including original)
+  const candidates = [
+    { x, y },
+    { x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 },
+    { x: x + 1, y: y + 1 }, { x: x - 1, y: y + 1 }, { x: x + 1, y: y - 1 }, { x: x - 1, y: y - 1 },
+  ];
+  for (const c of candidates) {
+    if (c.x < 0 || c.x >= COLS || c.y < 0 || c.y >= ROWS) continue;
+    if (!isCellFreeForFood(c.x, c.y)) continue;
+    const it = { x: c.x, y: c.y, type, expiresAt: nowMs() + ITEM_TTL_MS };
+    if (type === 'gem') it.colorId = Math.floor(Math.random() * GEM_COLORS.length);
+    items.push(it);
+    return it;
+  }
+  return null;
+}
+
+function ensureFoods() {
+  const target = desiredFoodCount();
+  if (!foods) foods = [];
+  while (foods.length < target) foods.push(spawnFood());
+  while (foods.length > target) foods.pop();
+}
+
+function placeBonusFood() {
+  if (bonusFood) return;
+  let pos;
+  do {
+    pos = {
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS),
+    };
+  } while (
+    !isCellFreeForFood(pos.x, pos.y)
+  );
+  bonusFood = pos;
+  bonusTimer = 80;
+}
+
+function startGame() {
+  clearInterval(gameLoop);
+  const overlay = document.getElementById('overlay');
+  overlay.style.display = 'none';
+  init();
+  running = true;
+  paused = false;
+  gameLoop = setInterval(update, speed);
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.textContent = '⏸ 暂停';
+  pauseBtn.disabled = false;
+  syncPauseButtons();
+  setLive('游戏开始。');
+}
+
+function syncPauseButtons() {
+  const pauseBtn = document.getElementById('pauseBtn');
+  const padPause = document.getElementById('padPause');
+  const label = paused ? '▶ 继续' : '⏸ 暂停';
+  if (pauseBtn) pauseBtn.textContent = label;
+  if (padPause) {
+    const icon = padPause.querySelector('.btn-icon');
+    const caption = padPause.querySelector('.btn-caption');
+    if (icon) icon.textContent = paused ? '▶' : 'Ⅱ';
+    if (caption) caption.textContent = paused ? '继续' : '暂停';
+  }
+}
+
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  syncPauseButtons();
+  setLive(paused ? '已暂停。' : '继续游戏。');
+  if (!paused) draw(nowMs());
+}
+
+function updateLoopInterval(ms) {
+  if (!running) return;
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return;
+  const n = Math.max(30, Math.floor(ms));
+  if (n === lastLoopMs) return;
+  lastLoopMs = n;
+  clearInterval(gameLoop);
+  gameLoop = setInterval(update, n);
+}
+
+function effectiveSpeedMs() {
+  const t = nowMs();
+  const slowActive = t < slowUntilMs;
+  return speed + (slowActive ? SLOW_DELTA_MS : 0);
+}
+
+// ==================== 核心：移动 ====================
+function update() {
+  if (paused) return;
+  // handle slow expiration / interval sync
+  updateLoopInterval(effectiveSpeedMs());
+
+  // chicken spawn / ttl
+  const t = nowMs();
+  if (chicken && t >= chicken.expiresAt) {
+    chicken = null;
+    scheduleNextChicken(t);
+  }
+  if (!chicken && t >= nextChickenAt) {
+    chicken = spawnChicken();
+    scheduleNextChicken(t);
+  }
+
+  // item ttl cleanup
+  if (items && items.length) items = items.filter(it => t < it.expiresAt);
+
+  // projectiles: move + hit chicken
+  if (projectiles && projectiles.length) {
+    const alive = [];
+    for (const p of projectiles) {
+      let nx = p.x + p.dx;
+      let ny = p.y + p.dy;
+      p.life -= 1;
+      if (p.life <= 0) continue;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+
+      if (chicken && chicken.x === nx && chicken.y === ny) {
+        chicken = null;
+        scheduleNextChicken(t);
+        spawnDropAt(nx, ny);
+        pushFloatText('融化!', nx, ny);
+        setLive('鸡被融化，掉落道具。');
+        popHud();
+        continue;
+      }
+
+      alive.push({ ...p, x: nx, y: ny });
+    }
+    projectiles = alive;
+  }
+
+  dir = { ...nextDir };
+
+  const newHead = {
+    x: (headPath[0].x + dir.x + COLS) % COLS,
+    y: (headPath[0].y + dir.y + ROWS) % ROWS,
+  };
+
+  if (isOccupied(newHead.x, newHead.y)) {
+    gameOver();
+    return;
+  }
+
+  // 把新头位置插入路径历史最前面
+  headPath.unshift(newHead);
+
+  // 道具拾取
+  const itemIdx = items.findIndex(it => it.x === newHead.x && it.y === newHead.y);
+  if (itemIdx >= 0) {
+    const it = items[itemIdx];
+    items.splice(itemIdx, 1);
+    applyItem(it);
+  }
+
+  // 吃彩色宝石：在 beads 尾部追加食物颜色（蛇尾增长）
+  const foodIdx = foods.findIndex(f => f.x === newHead.x && f.y === newHead.y);
+  if (foodIdx >= 0) {
+    const eaten = foods[foodIdx];
+    beads.push(eaten.colorId);
+    score += FOOD_BASE_SCORE;
+    foods.splice(foodIdx, 1);
+    if (score % 50 === 0) placeBonusFood();
+    checkLevel();
+    resolveMatches();
+    ensureFoods();
+    setLive('吃到宝石。');
+    popHud();
+  }
+
+  // 裁剪 headPath，始终保持 headPath.length === beads.length + 1
+  while (headPath.length > beads.length + 1) headPath.pop();
+
+  // 吃特殊食物
+  if (bonusFood && newHead.x === bonusFood.x && newHead.y === bonusFood.y) {
+    score += BONUS_SCORE;
+    bonusFood = null;
+    checkLevel();
+    setLive('获得特殊奖励。');
+    popHud();
+  }
+  if (bonusFood) {
+    bonusTimer--;
+    if (bonusTimer <= 0) bonusFood = null;
+  }
+
+  updateUI();
+  draw(nowMs());
+}
+
+// ==================== 三消：检测与消除 ====================
+function findRuns() {
+  const runs = [];
+  let i = 0;
+  while (i < beads.length) {
+    const cid = beads[i];
+    let j = i + 1;
+    while (j < beads.length && beads[j] === cid) j++;
+    const len = j - i;
+    if (len >= 3) runs.push({ start: i, end: j - 1, len, colorId: cid });
+    i = j;
+  }
+  return runs;
+}
+
+function resolveMatches() {
+  let chains = 0;
+  while (chains < CHAIN_LIMIT_PER_TICK) {
+    const runs = findRuns();
+    if (runs.length === 0) break;
+
+    const maxRemovable = beads.length - MIN_BEADS;
+    if (maxRemovable <= 0) break;
+
+    const t = nowMs();
+    if (t - lastClearAt <= COMBO_WINDOW_MS) {
+      comboMult = clamp(comboMult + COMBO_STEP, 1.0, COMBO_MAX);
+    } else {
+      comboMult = 1.0;
+    }
+    lastClearAt = t;
+
+    // 从尾到头删，保证 splice 索引不错位
+    runs.sort((a, b) => b.start - a.start);
+
+    let cleared = 0;
+    let remaining = maxRemovable;
+    for (const r of runs) {
+      if (remaining <= 0) break;
+      const removeCount = Math.min(r.len, remaining);
+      beads.splice(r.start, removeCount);
+      headPath.splice(r.start + 1, removeCount); // +1 因为 headPath[0] 是蛇头
+      cleared += removeCount;
+      remaining -= removeCount;
+    }
+
+    if (cleared <= 0) break;
+
+    // 消除后立即收缩路径，让后面的珠子"滑"到前面
+    compactPath();
+
+    const gained = Math.round(cleared * CLEAR_SCORE_PER_SEG * comboMult);
+    score += gained;
+    pushFloatText(
+      `消除${cleared} +${gained}（x${comboMult.toFixed(1)}）`,
+      headPath[0].x, headPath[0].y
+    );
+    chains++;
+  }
+
+  while (headPath.length > beads.length + 1) headPath.pop();
+}
+
+function compactPath() {
+  for (let i = 2; i < headPath.length; i++) {
+    const prev = headPath[i - 1];
+    const curr = headPath[i];
+    let dx = curr.x - prev.x;
+    let dy = curr.y - prev.y;
+    if (dx > COLS / 2) dx -= COLS;
+    if (dx < -COLS / 2) dx += COLS;
+    if (dy > ROWS / 2) dy -= ROWS;
+    if (dy < -ROWS / 2) dy += ROWS;
+    if (Math.abs(dx) + Math.abs(dy) <= 1) continue;
+
+    const pp = headPath[i - 2];
+    let ddx = prev.x - pp.x;
+    let ddy = prev.y - pp.y;
+    if (ddx > COLS / 2) ddx -= COLS;
+    if (ddx < -COLS / 2) ddx += COLS;
+    if (ddy > ROWS / 2) ddy -= ROWS;
+    if (ddy < -ROWS / 2) ddy += ROWS;
+    headPath[i] = {
+      x: (prev.x + (ddx !== 0 ? Math.sign(ddx) : 0) + COLS) % COLS,
+      y: (prev.y + (ddy !== 0 ? Math.sign(ddy) : 0) + ROWS) % ROWS,
+    };
+  }
+}
+
+// ==================== 辅助 ====================
+function pushFloatText(text, gx, gy) {
+  floatTexts.push({
+    text,
+    x: gx * GRID + GRID / 2,
+    y: gy * GRID - 4,
+    bornAt: nowMs(),
+    lifeMs: 1000,
+  });
+}
+
+function applyItem(it) {
+  if (!it || !it.type) return;
+  const t = nowMs();
+  if (it.type === 'bomb') {
+    const removable = Math.min(3, Math.max(0, beads.length - MIN_BEADS));
+    if (removable > 0) {
+      beads.splice(0, removable);
+      headPath.splice(1, removable);
+      pushFloatText(`💥 -${removable}`, headPath[0].x, headPath[0].y);
+      setLive(`炸弹生效，减少 ${removable} 颗。`);
+    } else {
+      setLive('炸弹触发，但长度已到下限。');
+    }
+  } else if (it.type === 'slow') {
+    slowUntilMs = Math.max(slowUntilMs, t + SLOW_DURATION_MS);
+    updateLoopInterval(effectiveSpeedMs());
+    pushFloatText('减速', headPath[0].x, headPath[0].y);
+    setLive('减速 30 秒。');
+  } else if (it.type === 'split') {
+    let added = 0;
+    for (let i = 0; i < 3; i++) {
+      const f = spawnFood();
+      foods.push(f);
+      added++;
+    }
+    pushFloatText(`分裂+${added}`, headPath[0].x, headPath[0].y);
+    setLive(`分裂道具：新增 ${added} 个宝石。`);
+  } else if (it.type === 'gem') {
+    const colorId = typeof it.colorId === 'number' ? it.colorId : Math.floor(Math.random() * GEM_COLORS.length);
+    beads.push(colorId);
+    score += FOOD_BASE_SCORE;
+    if (score % 50 === 0) placeBonusFood();
+    checkLevel();
+    resolveMatches();
+    ensureFoods();
+    popHud();
+    setLive('拾取彩球。');
+  }
+}
+
+function checkLevel() {
+  const newLevel = Math.floor(score / 50) + 1;
+  if (newLevel > level) {
+    level = newLevel;
+    speed = Math.max(60, 150 - (level - 1) * 15);
+    updateLoopInterval(effectiveSpeedMs());
+    ensureFoods();
+    setLive(`升级到 ${level} 级。`);
+  }
+}
+
+function updateUI() {
+  document.getElementById('scoreDisplay').textContent = score;
+  document.getElementById('levelDisplay').textContent = level;
+  const lvColors = ['#b24b4b', '#b36a33', '#b38a2a', '#2a8a55', '#2a6bb3'];
+  document.getElementById('speedDisplay').style.color = lvColors[Math.min(level - 1, 4)];
+  document.getElementById('speedDisplay').textContent = '●'.repeat(Math.min(level, 5));
+  const comboEl = document.getElementById('comboDisplay');
+  if (comboEl) {
+    const active = (nowMs() - lastClearAt) <= COMBO_WINDOW_MS;
+    comboEl.textContent = `x${comboMult.toFixed(1)}`;
+    comboEl.style.opacity = active ? '1' : '0.55';
+  }
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('snake_best', bestScore);
+  }
+  document.getElementById('bestDisplay').textContent = bestScore;
+}
+
+function gameOver() {
+  clearInterval(gameLoop);
+  running = false;
+  const overlay = document.getElementById('overlay');
+  overlay.innerHTML = `
+    <h2>💀 游戏结束</h2>
+    <div class="speech">
+      <p>本局得分</p>
+      <div class="final-score">${score}</div>
+      <p style="opacity:0.85">最高记录：<strong>${bestScore}</strong> · 等级：<strong>${level}</strong></p>
+    </div>
+    <button class="btn-primary" id="overlayRestartBtn" type="button">🔄 再来一局</button>
+  `;
+  overlay.style.display = 'flex';
+  const restartBtn = document.getElementById('overlayRestartBtn');
+  if (restartBtn) restartBtn.addEventListener('click', startGame);
+  if (restartBtn) restartBtn.focus();
+  document.getElementById('pauseBtn').disabled = true;
+  setLive('游戏结束。按 R 重新开始。');
+  shockStage();
+}
+
+// ==================== 渲染 ====================
+function draw(t) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 网格
+  ctx.strokeStyle = 'rgba(17, 25, 35, 0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= COLS; i++) {
+    ctx.beginPath(); ctx.moveTo(i * GRID, 0); ctx.lineTo(i * GRID, canvas.height); ctx.stroke();
+  }
+  for (let j = 0; j <= ROWS; j++) {
+    ctx.beginPath(); ctx.moveTo(0, j * GRID); ctx.lineTo(canvas.width, j * GRID); ctx.stroke();
+  }
+
+  const base = (typeof t === 'number' ? t : nowMs());
+
+  // Chicken
+  if (chicken) {
+    const bob = prefersReducedMotion() ? 0 : Math.sin(base / 160) * 2.2;
+    ctx.shadowColor = 'rgba(17,25,35,0.18)';
+    ctx.shadowBlur = 10;
+    ctx.font = '18px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🐔', chicken.x * GRID + GRID / 2, chicken.y * GRID + GRID / 2 + bob);
+    ctx.shadowBlur = 0;
+  }
+
+  // Items
+  if (items && items.length) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const it of items) {
+      let glyph = '✦';
+      let fill = '#1c2836';
+      if (it.type === 'bomb') { glyph = '💣'; fill = '#3a2b00'; }
+      else if (it.type === 'slow') { glyph = '🐢'; fill = '#1c2836'; }
+      else if (it.type === 'split') { glyph = '✂'; fill = '#1c2836'; }
+      else if (it.type === 'gem') { glyph = GEM_COLORS[it.colorId ?? 0]?.emoji ?? '🔵'; fill = '#1c2836'; }
+      const pulse = 0.5 + 0.5 * Math.sin(base / 220 + it.x * 0.3);
+      ctx.shadowColor = 'rgba(17,25,35,0.18)';
+      ctx.shadowBlur = 10 + pulse * 5;
+      ctx.fillStyle = fill;
+      ctx.font = `${16 + pulse * 2}px serif`;
+      ctx.fillText(glyph, it.x * GRID + GRID / 2, it.y * GRID + GRID / 2);
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  // Projectiles (poison)
+  if (projectiles && projectiles.length) {
+    for (const p of projectiles) {
+      const cx = p.x * GRID + GRID / 2;
+      const cy = p.y * GRID + GRID / 2;
+      const wob = prefersReducedMotion() ? 0 : Math.sin(base / 70 + cx * 0.02) * 1.4;
+      ctx.shadowColor = 'rgba(0, 120, 70, 0.35)';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#1b7a57';
+      ctx.beginPath();
+      ctx.arc(cx + wob, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // 蛇头
+  const hx = headPath[0].x * GRID, hy = headPath[0].y * GRID;
+  ctx.shadowColor = 'rgba(17, 25, 35, 0.22)';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#1c2836';
+  roundRect(ctx, hx + 1, hy + 1, GRID - 2, GRID - 2, 5);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#f8f2e4';
+  const ex = dir.x === 0 ? [5, 13] : dir.x > 0 ? [13, 13] : [5, 5];
+  const ey = dir.y === 0 ? [5, 13] : dir.y > 0 ? [13, 13] : [5, 5];
+  ctx.beginPath(); ctx.arc(hx + ex[0], hy + (dir.y !== 0 ? ey[0] : 6), 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx + ex[1], hy + (dir.y !== 0 ? ey[1] : 14), 2, 0, Math.PI * 2); ctx.fill();
+
+  // 彩珠链（beads）
+  for (let i = 0; i < beads.length; i++) {
+    const pos = headPath[i + 1];
+    if (!pos) continue;
+    const gem = GEM_COLORS[beads[i]];
+    const bx = pos.x * GRID, by = pos.y * GRID;
+    const alpha = Math.max(0.4, 1 - i / (beads.length * 1.8));
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(17, 25, 35, 0.18)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = gem.fill;
+    roundRect(ctx, bx + 2, by + 2, GRID - 4, GRID - 4, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  // 宝石食物（脉冲动画）
+  const pulse = 0.5 + 0.5 * Math.sin(base / 200);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < foods.length; i++) {
+    const f = foods[i];
+    const gem = GEM_COLORS[f.colorId];
+    const p = pulse * (0.75 + i * 0.07);
+    ctx.shadowColor = 'rgba(17, 25, 35, 0.18)';
+    ctx.shadowBlur = 10 + p * 6;
+    ctx.fillStyle = gem.fill;
+    ctx.font = `${14 + p * 2}px serif`;
+    ctx.fillText(gem.emoji, f.x * GRID + GRID / 2, f.y * GRID + GRID / 2);
+  }
+  ctx.shadowBlur = 0;
+
+  // 特殊食物
+  if (bonusFood) {
+    const blink = bonusTimer < 20 ? Math.floor(bonusTimer / 3) % 2 === 0 : true;
+    if (blink) {
+      ctx.shadowColor = 'rgba(17,25,35,0.22)';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#3a2b00';
+      ctx.font = '16px serif';
+      ctx.fillText('⭐', bonusFood.x * GRID + GRID / 2, bonusFood.y * GRID + GRID / 2);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // 飘字反馈
+  if (floatTexts && floatTexts.length) {
+    const t = nowMs();
+    const alive = [];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const ft of floatTexts) {
+      const age = t - ft.bornAt;
+      if (age >= ft.lifeMs) continue;
+      const p = age / ft.lifeMs;
+      ctx.globalAlpha = 1 - p;
+      ctx.fillStyle = '#1c2836';
+      ctx.shadowColor = 'rgba(17,25,35,0.25)';
+      ctx.shadowBlur = 8;
+      ctx.font = 'bold 13px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.fillText(ft.text, ft.x, ft.y - p * 24);
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+      alive.push(ft);
+    }
+    floatTexts = alive;
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function onKeydown(e) {
+  switch (e.key) {
+    case 'ArrowUp':    case 'w': case 'W': if (dir.y !== 1)  nextDir = { x: 0, y: -1 }; break;
+    case 'ArrowDown':  case 's': case 'S': if (dir.y !== -1) nextDir = { x: 0, y: 1 };  break;
+    case 'ArrowLeft':  case 'a': case 'A': if (dir.x !== 1)  nextDir = { x: -1, y: 0 }; break;
+    case 'ArrowRight': case 'd': case 'D': if (dir.x !== -1) nextDir = { x: 1, y: 0 };  break;
+    case ' ': e.preventDefault(); togglePause(); break;
+    case 'p': case 'P': togglePause(); break;
+    case 'r': case 'R': startGame(); break;
+    case 'f': case 'F': tryAttack(); break;
+    case 'Enter': {
+      const overlay = document.getElementById('overlay');
+      if (overlay && overlay.style.display !== 'none') startGame();
+      break;
+    }
+  }
+}
+
+function bindTouchControls() {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+
+  function onPointerDown(e) {
+    // Only track primary touch/pen/mouse while pressed
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Don't steal pointer from overlay/buttons (critical for desktop click)
+    const overlay = document.getElementById('overlay');
+    const overlayVisible = overlay && overlay.style.display !== 'none';
+    if (overlayVisible) return;
+    const target = e.target;
+    if (target instanceof Element) {
+      if (target.closest('#overlay, button, a, input, textarea, select, [role="button"]')) return;
+    }
+    // Only capture pointer for swipe control during gameplay
+    if (inputMode !== 'swipe') return;
+    if (!running || paused) return;
+    tracking = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+  }
+
+  function onPointerMove(e) {
+    if (!tracking) return;
+    if (inputMode !== 'swipe') return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    const adx = Math.abs(dx);
+    const ady = Math.abs(dy);
+    const threshold = 18;
+    if (adx < threshold && ady < threshold) return;
+
+    if (adx > ady) {
+      if (dx > 0 && dir.x !== -1) nextDir = { x: 1, y: 0 };
+      if (dx < 0 && dir.x !== 1)  nextDir = { x: -1, y: 0 };
+    } else {
+      if (dy > 0 && dir.y !== -1) nextDir = { x: 0, y: 1 };
+      if (dy < 0 && dir.y !== 1)  nextDir = { x: 0, y: -1 };
+    }
+
+    startX = e.clientX;
+    startY = e.clientY;
+    e.preventDefault();
+  }
+
+  function onPointerUp(e) {
+    if (!tracking) return;
+    tracking = false;
+  }
+
+  stage.addEventListener('pointerdown', onPointerDown, { passive: false });
+  stage.addEventListener('pointermove', onPointerMove, { passive: false });
+  stage.addEventListener('pointerup', onPointerUp, { passive: true });
+  stage.addEventListener('pointercancel', () => { tracking = false; }, { passive: true });
+}
+
+function bindArcadeControls() {
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+  const pause = document.getElementById('padPause');
+  const attack = document.getElementById('padAttack');
+  const restartHold = document.getElementById('padRestartHold');
+  const swipeHold = document.getElementById('padSwipeHold');
+
+  if (pause) pause.addEventListener('click', togglePause);
+  if (attack) attack.addEventListener('click', tryAttack);
+
+  // Joystick: drag inside base to choose direction (no precise tapping)
+  (function bindJoystick(){
+    if (!(joyBase instanceof HTMLElement) || !(joyKnob instanceof HTMLElement)) return;
+    let active = false;
+    let pid = null;
+
+    function setKnob(dx, dy) {
+      const r = joyBase.getBoundingClientRect();
+      const radius = Math.min(r.width, r.height) / 2;
+      const knobRadius = parseFloat(getComputedStyle(joyKnob).width) / 2 || 30;
+      const max = Math.max(8, radius - knobRadius - 6);
+      const len = Math.hypot(dx, dy);
+      const k = len > max ? (max / len) : 1;
+      const x = dx * k;
+      const y = dy * k;
+      joyKnob.style.transform = `translate3d(calc(-50% + ${x}px), calc(-50% + ${y}px), 0)`;
+
+      // Direction output with deadzone (moba feel)
+      const dead = Math.max(10, max * 0.22);
+      if (!running || paused) return;
+      if (inputMode !== 'arcade') return;
+      if (len < dead) return;
+
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (ax > ay) {
+        if (dx > 0 && dir.x !== -1) nextDir = { x: 1, y: 0 };
+        if (dx < 0 && dir.x !== 1)  nextDir = { x: -1, y: 0 };
+      } else {
+        if (dy > 0 && dir.y !== -1) nextDir = { x: 0, y: 1 };
+        if (dy < 0 && dir.y !== 1)  nextDir = { x: 0, y: -1 };
+      }
+    }
+
+    function resetKnob() {
+      joyKnob.style.transform = 'translate3d(-50%, -50%, 0)';
+    }
+
+    joyBase.addEventListener('pointerdown', (e) => {
+      if (inputMode !== 'arcade') return;
+      if (!running || paused) return;
+      active = true;
+      pid = e.pointerId;
+      try { joyBase.setPointerCapture(pid); } catch {}
+      const r = joyBase.getBoundingClientRect();
+      setKnob(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      e.preventDefault();
+    }, { passive: false });
+
+    joyBase.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      if (e.pointerId !== pid) return;
+      const r = joyBase.getBoundingClientRect();
+      setKnob(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      e.preventDefault();
+    }, { passive: false });
+
+    joyBase.addEventListener('pointerup', (e) => {
+      if (!active) return;
+      if (e.pointerId !== pid) return;
+      active = false;
+      pid = null;
+      resetKnob();
+    }, { passive: true });
+
+    joyBase.addEventListener('pointercancel', () => {
+      active = false;
+      pid = null;
+      resetKnob();
+    }, { passive: true });
+  })();
+
+  function bindHoldAction(btn, holdMs, onDone) {
+    if (!btn) return;
+    let timer = 0;
+    let raf = 0;
+    let startedAt = 0;
+    let holding = false;
+
+    function clear() {
+      holding = false;
+      if (timer) window.clearTimeout(timer);
+      if (raf) window.cancelAnimationFrame(raf);
+      timer = 0;
+      raf = 0;
+      btn.classList.remove('is-holding');
+      btn.style.setProperty('--hold-p', '0');
+    }
+
+    function tick() {
+      if (!holding) return;
+      const p = clamp((performance.now() - startedAt) / holdMs, 0, 1);
+      btn.style.setProperty('--hold-p', String(p));
+      raf = window.requestAnimationFrame(tick);
+    }
+
+    btn.addEventListener('pointerdown', (e) => {
+      holding = true;
+      startedAt = performance.now();
+      btn.classList.add('is-holding');
+      tick();
+      timer = window.setTimeout(() => {
+        clear();
+        onDone();
+      }, holdMs);
+      e.preventDefault();
+    }, { passive: false });
+
+    btn.addEventListener('pointerup', clear, { passive: true });
+    btn.addEventListener('pointercancel', clear, { passive: true });
+    btn.addEventListener('pointerleave', clear, { passive: true });
+  }
+
+  bindHoldAction(restartHold, 650, () => startGame());
+  bindHoldAction(swipeHold, 550, () => setInputMode(inputMode === 'swipe' ? 'arcade' : 'swipe'));
+}
+
+function bindUI() {
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const attackBtn = document.getElementById('attackBtn');
+  const overlayStartBtn = document.getElementById('overlayStartBtn');
+  const controlModeHold = document.getElementById('controlModeHold');
+  const overlay = document.getElementById('overlay');
+  const DEBUG_OVERLAY = false;
+
+  startBtn.addEventListener('click', (e) => { e.preventDefault(); startGame(); });
+  pauseBtn.addEventListener('click', togglePause);
+  if (attackBtn) attackBtn.addEventListener('click', tryAttack);
+  if (overlayStartBtn) {
+    overlayStartBtn.addEventListener('click', (e) => { e.preventDefault(); startGame(); });
+    overlayStartBtn.addEventListener('pointerup', (e) => { e.preventDefault(); startGame(); }, { passive: false });
+  }
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest('#overlayStartBtn, #overlayRestartBtn')) {
+        e.preventDefault();
+        startGame();
+      }
+    });
+    overlay.addEventListener('pointerup', (e) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest('#overlayStartBtn, #overlayRestartBtn')) {
+        e.preventDefault();
+        startGame();
+      }
+    }, { passive: false });
+  }
+
+  if (DEBUG_OVERLAY) {
+    const fmtEl = (el) => {
+      if (!(el instanceof Element)) return String(el);
+      const id = el.id ? `#${el.id}` : '';
+      const cls = el.classList && el.classList.length ? `.${[...el.classList].slice(0,4).join('.')}` : '';
+      return `${el.tagName.toLowerCase()}${id}${cls}`;
+    };
+
+    const logEvt = (label, e) => {
+      const t = e.target instanceof Element ? e.target : null;
+      const ct = e.currentTarget instanceof Element ? e.currentTarget : null;
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      console.log(`[overlay-debug] ${label}`, {
+        type: e.type,
+        target: fmtEl(t),
+        currentTarget: fmtEl(ct),
+        overlayDisplay: overlay ? overlay.style.display : '(no overlay)',
+        overlayZ: overlay ? getComputedStyle(overlay).zIndex : '(n/a)',
+        pointerType: e.pointerType,
+        defaultPrevented: e.defaultPrevented,
+        path: path.slice(0, 8).map(fmtEl),
+      });
+    };
+
+    document.addEventListener('pointerdown', (e) => logEvt('CAPTURE pointerdown', e), true);
+    document.addEventListener('pointerup', (e) => logEvt('CAPTURE pointerup', e), true);
+    document.addEventListener('click', (e) => logEvt('CAPTURE click', e), true);
+
+    // After layout: check what's actually "on top" of the start button.
+    window.setTimeout(() => {
+      const btn = document.getElementById('overlayStartBtn');
+      const ov = document.getElementById('overlay');
+      if (!(btn instanceof HTMLElement) || !(ov instanceof HTMLElement)) {
+        console.log('[overlay-debug] missing overlay/button', { hasOverlay: !!ov, hasBtn: !!btn });
+        return;
+      }
+      const r = btn.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const topEl = document.elementFromPoint(cx, cy);
+      console.log('[overlay-debug] elementFromPoint@button-center', {
+        overlayDisplay: ov.style.display,
+        btn: fmtEl(btn),
+        rect: { x: r.x, y: r.y, w: r.width, h: r.height },
+        top: fmtEl(topEl),
+      });
+    }, 50);
+  }
+
+  pauseBtn.disabled = true;
+  document.addEventListener('keydown', onKeydown);
+  bindTouchControls();
+  bindArcadeControls();
+  setGamepadVisible(false);
+
+  // Long-press to toggle gamepad panel visibility
+  (function bindControlModeHold(){
+    if (!controlModeHold) return;
+    let timer = 0;
+    let raf = 0;
+    let startedAt = 0;
+    let holding = false;
+    const holdMs = 650;
+
+    function clear() {
+      holding = false;
+      if (timer) window.clearTimeout(timer);
+      if (raf) window.cancelAnimationFrame(raf);
+      timer = 0;
+      raf = 0;
+      controlModeHold.classList.remove('is-holding');
+      controlModeHold.style.setProperty('--hold-p', '0');
+    }
+    function tick() {
+      if (!holding) return;
+      const p = clamp((performance.now() - startedAt) / holdMs, 0, 1);
+      controlModeHold.style.setProperty('--hold-p', String(p));
+      raf = window.requestAnimationFrame(tick);
+    }
+
+    controlModeHold.addEventListener('pointerdown', (e) => {
+      holding = true;
+      startedAt = performance.now();
+      controlModeHold.classList.add('is-holding');
+      tick();
+      timer = window.setTimeout(() => {
+        clear();
+        const next = document.body.dataset.gamepad !== 'on';
+        setGamepadVisible(next);
+        setLive(next ? '已显示手柄控制。' : '已收起手柄控制。');
+      }, holdMs);
+      e.preventDefault();
+    }, { passive: false });
+    controlModeHold.addEventListener('pointerup', clear, { passive: true });
+    controlModeHold.addEventListener('pointercancel', clear, { passive: true });
+    controlModeHold.addEventListener('pointerleave', clear, { passive: true });
+  })();
+
+  if (overlayStartBtn) overlayStartBtn.focus();
+}
+
+// Prevent long-press selection/copy in control surfaces
+document.addEventListener('contextmenu', (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest('.controls, .mobile-controls')) e.preventDefault();
+});
+document.addEventListener('selectstart', (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest('.controls, .mobile-controls')) e.preventDefault();
+});
+
+init();
+bindUI();
+draw(nowMs());
+if (!prefersReducedMotion()) {
+  (function animLoop(){
+    draw(nowMs());
+    requestAnimationFrame(animLoop);
+  })();
+}
+</script>
+</body>
+</html>
