@@ -712,10 +712,11 @@ let gameLoop, running, paused;
 let comboMult, lastClearAt, floatTexts;
 
 // --- Combat / chicken / drops ---
-let projectiles; // {x,y,dx,dy,life}
+let projectiles; // {x:number,y:number,vx:number,vy:number,lifeMs:number}
 let lastAttackAt;
 const ATTACK_CD_MS = 1200;
-const PROJECTILE_LIFE = 24;
+const PROJECTILE_LIFE_MS = 1400;
+const PROJECTILE_SPEED_CPS = 18; // cells per second (faster than snake)
 
 let chicken; // {x,y,expiresAt}
 let nextChickenAt;
@@ -731,6 +732,9 @@ const SLOW_DURATION_MS = 30000;
 const SLOW_DELTA_MS = 30; // ~2 levels (15ms per level)
 
 let lastLoopMs;
+let lastFrameMs;
+let muzzleFx; // {x,y,bornAt,lifeMs}
+let impactFx; // {x,y,bornAt,lifeMs}
 
 const COLORS = {
   snake_head: '#00ff88',
@@ -826,7 +830,16 @@ function tryAttack() {
   const sx = headPath[0].x + dir.x;
   const sy = headPath[0].y + dir.y;
   if (sx < 0 || sx >= COLS || sy < 0 || sy >= ROWS) return;
-  projectiles.push({ x: sx, y: sy, dx: dir.x, dy: dir.y, life: PROJECTILE_LIFE });
+  if (!prefersReducedMotion()) {
+    muzzleFx.push({ x: sx + 0.5, y: sy + 0.5, bornAt: t, lifeMs: 140 });
+  }
+  projectiles.push({
+    x: sx + 0.5,
+    y: sy + 0.5,
+    vx: dir.x * PROJECTILE_SPEED_CPS,
+    vy: dir.y * PROJECTILE_SPEED_CPS,
+    lifeMs: PROJECTILE_LIFE_MS,
+  });
   setLive('吐出毒液。');
 }
 
@@ -872,8 +885,11 @@ function init() {
   chicken = null;
   lastAttackAt = -1e9;
   slowUntilMs = -1e9;
+  muzzleFx = [];
+  impactFx = [];
   scheduleNextChicken(nowMs());
   lastLoopMs = speed;
+  lastFrameMs = nowMs();
   bestScore = parseInt(localStorage.getItem('snake_best') || '0');
   ensureFoods();
   updateUI();
@@ -1008,6 +1024,56 @@ function effectiveSpeedMs() {
   return speed + (slowActive ? SLOW_DELTA_MS : 0);
 }
 
+function stepProjectiles(dtMs) {
+  if (!projectiles || projectiles.length === 0) return;
+  const t = nowMs();
+  const dt = Math.max(0, dtMs) / 1000;
+  if (dt <= 0) return;
+
+  const alive = [];
+  for (const p of projectiles) {
+    const lifeMs = p.lifeMs - dtMs;
+    if (lifeMs <= 0) continue;
+
+    // advance in small sub-steps for reliable hit detection
+    const totalDist = PROJECTILE_SPEED_CPS * dt;
+    const steps = Math.max(1, Math.ceil(totalDist / 0.25));
+    const stepDt = dt / steps;
+    let x = p.x;
+    let y = p.y;
+    let hit = false;
+
+    for (let i = 0; i < steps; i++) {
+      x += p.vx * stepDt;
+      y += p.vy * stepDt;
+
+      // out of bounds -> vanish
+      if (x < 0 || x >= COLS || y < 0 || y >= ROWS) { hit = true; break; }
+
+      // hit chicken (grid cell)
+      if (chicken) {
+        const cx = Math.floor(x);
+        const cy = Math.floor(y);
+        if (cx === chicken.x && cy === chicken.y) {
+          chicken = null;
+          scheduleNextChicken(t);
+          spawnDropAt(cx, cy);
+          if (!prefersReducedMotion()) impactFx.push({ x: cx + 0.5, y: cy + 0.5, bornAt: t, lifeMs: 220 });
+          pushFloatText('融化!', cx, cy);
+          setLive('鸡被融化，掉落道具。');
+          popHud();
+          hit = true;
+          break;
+        }
+      }
+    }
+
+    if (hit) continue;
+    alive.push({ ...p, x, y, lifeMs });
+  }
+  projectiles = alive;
+}
+
 // ==================== 核心：移动 ====================
 function update() {
   if (paused) return;
@@ -1028,30 +1094,8 @@ function update() {
   // item ttl cleanup
   if (items && items.length) items = items.filter(it => t < it.expiresAt);
 
-  // projectiles: move + hit chicken
-  if (projectiles && projectiles.length) {
-    const alive = [];
-    for (const p of projectiles) {
-      let nx = p.x + p.dx;
-      let ny = p.y + p.dy;
-      p.life -= 1;
-      if (p.life <= 0) continue;
-      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
-
-      if (chicken && chicken.x === nx && chicken.y === ny) {
-        chicken = null;
-        scheduleNextChicken(t);
-        spawnDropAt(nx, ny);
-        pushFloatText('融化!', nx, ny);
-        setLive('鸡被融化，掉落道具。');
-        popHud();
-        continue;
-      }
-
-      alive.push({ ...p, x: nx, y: ny });
-    }
-    projectiles = alive;
-  }
+  // projectiles fallback in reduced motion (no rAF loop)
+  if (prefersReducedMotion()) stepProjectiles(effectiveSpeedMs());
 
   dir = { ...nextDir };
 
@@ -1319,6 +1363,43 @@ function draw(t) {
 
   const base = (typeof t === 'number' ? t : nowMs());
 
+  // Muzzle flash particles (very short)
+  if (!prefersReducedMotion() && muzzleFx && muzzleFx.length) {
+    muzzleFx = muzzleFx.filter(fx => (base - fx.bornAt) < fx.lifeMs);
+    for (const fx of muzzleFx) {
+      const age = base - fx.bornAt;
+      const p = age / fx.lifeMs;
+      const r = 10 - p * 10;
+      ctx.globalAlpha = 0.65 * (1 - p);
+      ctx.shadowColor = 'rgba(0, 120, 70, 0.35)';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = 'rgba(27, 122, 87, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx.x * GRID, fx.y * GRID, Math.max(1, r), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Impact dissolve ring
+  if (!prefersReducedMotion() && impactFx && impactFx.length) {
+    impactFx = impactFx.filter(fx => (base - fx.bornAt) < fx.lifeMs);
+    for (const fx of impactFx) {
+      const age = base - fx.bornAt;
+      const p = age / fx.lifeMs;
+      const r = 6 + p * 18;
+      ctx.globalAlpha = 0.55 * (1 - p);
+      ctx.strokeStyle = 'rgba(27, 122, 87, 0.95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx.x * GRID, fx.y * GRID, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // Chicken
   if (chicken) {
     const bob = prefersReducedMotion() ? 0 : Math.sin(base / 160) * 2.2;
@@ -1355,15 +1436,21 @@ function draw(t) {
   // Projectiles (poison)
   if (projectiles && projectiles.length) {
     for (const p of projectiles) {
-      const cx = p.x * GRID + GRID / 2;
-      const cy = p.y * GRID + GRID / 2;
-      const wob = prefersReducedMotion() ? 0 : Math.sin(base / 70 + cx * 0.02) * 1.4;
+      const cx = p.x * GRID;
+      const cy = p.y * GRID;
+      const wob = prefersReducedMotion() ? 0 : Math.sin(base / 70 + cx * 0.02) * 1.2;
       ctx.shadowColor = 'rgba(0, 120, 70, 0.35)';
       ctx.shadowBlur = 10;
       ctx.fillStyle = '#1b7a57';
       ctx.beginPath();
       ctx.arc(cx + wob, cy, 3.2, 0, Math.PI * 2);
       ctx.fill();
+      // tiny trailing dot for “bullet” feel
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(cx - p.vx * 0.04 * GRID, cy - p.vy * 0.04 * GRID, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
     }
   }
@@ -1827,7 +1914,11 @@ bindUI();
 draw(nowMs());
 if (!prefersReducedMotion()) {
   (function animLoop(){
-    draw(nowMs());
+    const t = nowMs();
+    const dt = Math.min(60, Math.max(0, t - lastFrameMs));
+    lastFrameMs = t;
+    stepProjectiles(dt);
+    draw(t);
     requestAnimationFrame(animLoop);
   })();
 }
